@@ -51,6 +51,10 @@ jobs:
           echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/protoc/bin/protoc" --version
       - name: Golden cases, under kiln and as protoc runs the plugin
+        # On a tag, go would stamp the version into the plugin it builds, and the
+        # header of the golden files says "dev" (see build-plugin in the Justfile).
+        env:
+          GOFLAGS: -buildvcs=false
         run: kiln plugin test protoc-gen-transcode
 
   same-output:
