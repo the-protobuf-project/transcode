@@ -1,9 +1,18 @@
-// The mark: one yellow pill (the gRPC service) goes through one ink pill
-// (protoc-gen-transcode) and fans out as three blue pills (HTTP, WebSocket,
-// GraphQL). All three are blue: they are one pillar, Messaging.
-import { bar, INK, logo, MESSAGING, SOURCE } from "./kit/diagram.ts";
+// The mark: two half arrows pass each other. Yellow (gRPC) goes right, blue
+// (HTTP and WebSocket) comes back left. Half a turn swaps one for the other:
+// every message is transcoded in both directions.
+import { bar, logo, MESSAGING, type Hue, SOURCE } from "./kit/diagram.ts";
 
-const fan = (x: number): string =>
-  ([0, -45, 45] as const).map((angle) => bar(x, 113, 70, 30, MESSAGING, angle)).join("");
+/** One pill, 38 thick, placed by its centre. */
+const pill = (cx: number, cy: number, length: number, hue: Hue, angle = 0): string =>
+  bar(cx - length / 2, cy - 19, length, 38, hue, angle, cx, cy);
 
-export default logo("transcode", bar(17, 113, 70, 30, SOURCE) + bar(100, 113, 56, 30, INK) + fan(169));
+export default logo(
+  "transcode",
+  [
+    pill(104, 100, 172, SOURCE),
+    pill(195, 54, 84, SOURCE, 45),
+    pill(152, 156, 172, MESSAGING),
+    pill(61, 202, 84, MESSAGING, 45),
+  ].join(""),
+);
