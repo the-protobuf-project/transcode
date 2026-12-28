@@ -5,17 +5,32 @@ name: Release (Homebrew)
 #
 # Writes Casks/protoc-gen-transcode.rb in the-protobuf-project/homebrew-tap from
 # the release's checksums, once the release is published, so a cask never points
-# at a draft. HOMEBREW_TAP_GITHUB_TOKEN can push to the tap and to nothing here;
-# without it the release stands and the job says so.
+# at a draft. The walle GitHub App commits it, as in kiln, sdk and service: a
+# token made for this run, that can write to the tap and to nothing else. The
+# tap's own README Sync workflow then updates its lists.
+#
+# Run it by hand to write the cask of a release that is already published:
+#
+#   gh workflow run release-homebrew.yaml -f tag=v0.3.2
 on:
   workflow_call:
     secrets:
-      HOMEBREW_TAP_GITHUB_TOKEN:
-        description: Can push to homebrew-tap
-        required: false
+      WALLE_PRIVATE_KEY:
+        description: Private key of the walle GitHub App
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The published release, such as v0.3.2
+        required: true
+        type: string
 
 permissions:
   contents: read
+
+concurrency:
+  group: homebrew-cask
+  cancel-in-progress: false
 
 jobs:
   homebrew:
@@ -23,28 +38,43 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Update the tap
+      - name: Write the cask from the checksums of the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          if [ -z "$TAP_TOKEN" ]; then
-            echo "::warning::HOMEBREW_TAP_GITHUB_TOKEN is not set; the cask was not updated"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$TAG' is not a full release such as v1.2.3"
+            exit 1
+          fi
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != false ]]; then
+            echo "::error::$TAG is not published"
+            exit 1
+          fi
+          gh release download "$TAG" -p SHA256SUMS -O SHA256SUMS
+          scripts/homebrew-cask.sh "${TAG#v}" SHA256SUMS > protoc-gen-transcode.rb
+          ruby -c protoc-gen-transcode.rb
+      - id: walle
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.WALLE_CLIENT_ID }}
+          private-key: ${{ secrets.WALLE_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: homebrew-tap
+          permission-contents: write
+      - name: Commit Casks/protoc-gen-transcode.rb
+        env:
+          GH_TOKEN: ${{ steps.walle.outputs.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          url="repos/${GITHUB_REPOSITORY_OWNER}/homebrew-tap/contents/Casks/protoc-gen-transcode.rb"
+          sha="$(gh api "$url" --jq .sha 2>/dev/null)" || sha="" # none yet
+          if [[ "$sha" == "$(git hash-object protoc-gen-transcode.rb)" ]]; then
+            echo "The cask is already at $TAG."
             exit 0
           fi
-          version="${GITHUB_REF_NAME#v}"
-          gh release download "$GITHUB_REF_NAME" -p SHA256SUMS -O SHA256SUMS
-          git clone -q "https://x-access-token:${TAP_TOKEN}@github.com/the-protobuf-project/homebrew-tap" tap
-          scripts/homebrew-cask.sh "$version" SHA256SUMS > tap/Casks/protoc-gen-transcode.rb
-          cd tap
-          ruby scripts/update_readme.rb
-          if git diff --quiet; then
-            echo "The cask is already at ${version}."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -qm "protoc-gen-transcode ${version}"
-          git push -q origin HEAD:main
+          args=(-f message="protoc-gen-transcode $TAG" -f content="$(base64 -w0 protoc-gen-transcode.rb)")
+          if [[ -n "$sha" ]]; then args+=(-f sha="$sha"); fi
+          gh api -X PUT "$url" "${args[@]}" --jq .commit.html_url
