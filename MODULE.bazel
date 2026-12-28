@@ -1,7 +1,7 @@
 module(
     name = "tpp_transcode",
     # Stamped before the release tag by scripts/set-version.sh.
-    version = "0.3.1",
+    version = "0.3.2",
 )
 
 # tpp_transcode: protoc-gen-transcode, the kiln plugin that turns google.api.http rules

@@ -63,6 +63,10 @@ jobs:
           toolchain: stable
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
       - name: Go
+        # On a tag, go would stamp the version into the plugin it builds, and the
+        # header of the golden files says "dev" (see build-plugin in the Justfile).
+        env:
+          GOFLAGS: -buildvcs=false
         run: |
           go build ./... ./examples/music-go/...
           go test ./... ./examples/music-go/...
