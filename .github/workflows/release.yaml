@@ -182,4 +182,4 @@ jobs:
       !contains(github.ref_name, '-') && !github.event.repository.private }}
     uses: ./.github/workflows/release-homebrew.yaml
     secrets:
-      HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+      WALLE_PRIVATE_KEY: ${{ secrets.WALLE_PRIVATE_KEY }}
