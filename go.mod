@@ -12,7 +12,7 @@ module github.com/the-protobuf-project/transcode
 go 1.27.0
 
 require (
-	github.com/the-protobuf-project/kiln/abi/go v0.4.2
-	go.yaml.in/yaml/v3 v3.0.4
+	github.com/the-protobuf-project/kiln/abi/go v0.4.3
+	go.yaml.in/yaml/v3 v3.0.6
 	google.golang.org/protobuf v1.36.12
 )

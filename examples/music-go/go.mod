@@ -1,6 +1,6 @@
 module github.com/the-protobuf-project/transcode/examples/music-go
 
-go 1.26.4
+go 1.27.0
 
 require (
 	github.com/the-protobuf-project/runtime-go/transcode v0.1.0
